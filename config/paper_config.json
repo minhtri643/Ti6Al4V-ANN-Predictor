@@ -1,0 +1,29 @@
+{
+    "hidden_neurons_range": [1, 20],
+    "independent_runs": 20,
+    "seed_list": [42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61],
+    "bpnn_lm": {
+        "max_epochs": 1000,
+        "performance_goal": 0.0,
+        "min_gradient": 1e-5,
+        "max_validation_failures": 6,
+        "initial_damping": 0.001,
+        "damping_increase_factor": 10.0,
+        "damping_decrease_factor": 0.1,
+        "max_damping": 1e10,
+        "min_damping": 1e-8
+    },
+    "ann_ga": {
+        "population_size": 20,
+        "max_generations": 500,
+        "crossover_probability": 0.9,
+        "mutation_probability": 0.01,
+        "selection_function": "Ranking"
+    },
+    "ann_gsa": {
+        "population_size": 30,
+        "max_iterations": 500,
+        "initial_gravity_G0": 100,
+        "gravity_decay_alpha": 20
+    }
+}

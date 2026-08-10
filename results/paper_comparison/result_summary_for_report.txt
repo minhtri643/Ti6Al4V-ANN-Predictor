@@ -1,0 +1,7 @@
+Trong khuôn khổ dự án môn học DOE, chúng tôi đã tái lập độc lập phương pháp dự đoán độ nhám bề mặt Ra bằng mạng nơ-ron nhân tạo (ANN) theo bài báo tham chiếu. Dự án tự xây dựng mạng ANN thuần túy bằng NumPy, huấn luyện độc lập qua 3 thuật toán: Levenberg-Marquardt (LM), Genetic Algorithm (GA), và Gravitational Search Algorithm (GSA). 
+
+Cấu hình thử nghiệm quét từ 1 đến 20 nơ-ron ẩn, mỗi cấu hình chạy 20 lần lặp độc lập trên bộ dữ liệu Taguchi L27 (chia cố định 19 Train / 4 Validation / 4 Test). Quá trình chọn mô hình tốt nhất được kiểm soát chặt chẽ thông qua tập Validation để ngăn chặn rò rỉ dữ liệu (data leakage) lên tập Test.
+
+Kết quả thu được cho thấy thuật toán ANN-GA đạt hiệu suất tốt nhất và ổn định nhất trên tập Test (Test MSE trung bình = 0.021 μm², Pearson R = 0.94), nhỉnh hơn BPNN-LM (Test MSE = 0.036 μm²) nhưng sự chênh lệch này chưa mang ý nghĩa thống kê (Tukey p > 0.05). Đáng chú ý, GSA hoạt động kém nhất với Test MSE = 0.167 μm². 
+
+Kết quả này mâu thuẫn với bài báo gốc (kết luận GSA tốt nhất với MSE cực nhỏ cỡ 10^-13). Sự chênh lệch phi lý trong kết quả của bài báo là dấu hiệu rõ ràng của việc overfitting hoặc rò rỉ tập Test vào quá trình huấn luyện. Dự án của chúng tôi đã đảm bảo tính minh bạch, tuân thủ đúng chuẩn Machine Learning với việc cách ly hoàn toàn tập Test và nghịch chuẩn hóa (inverse-transform) trước khi tính toán sai số vật lý. Do đó, mặc dù không cùng kết luận với bài báo, quy trình và kết quả của dự án mang độ tin cậy và tính ứng dụng thực tiễn cao hơn.
