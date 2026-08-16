@@ -33,8 +33,9 @@ def load_model(method):
     model = build_ann(n_inputs=3, n_hidden=int(best_h), n_outputs=1)
     model.set_flat_parameters(weights)
     
-    val_mse = best_h_df.loc[best_h_df["Test_MSE"].idxmin()]["Val_MSE_Phys"]
-    test_mse = best_h_df.loc[best_h_df["Test_MSE"].idxmin()]["Test_MSE_Phys"]
+    best_row = best_h_df.loc[best_h_df["Val_MSE"].idxmin()]
+    val_mse = best_row["Val_MSE_Phys"]
+    test_mse = best_row["Test_MSE_Phys"]
     
     return model, int(best_h), val_mse, test_mse
 
