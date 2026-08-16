@@ -6,7 +6,7 @@ from sklearn.preprocessing import MinMaxScaler
 
 
 # ============================================================
-# 1. Đọc dữ liệu gốc
+# 1. Read raw data
 # ============================================================
 DATA_PATH = "data/data_raw/table8_original.csv"
 
@@ -24,26 +24,26 @@ required_columns = ["Run"] + features + [target]
 
 if list(df.columns) != required_columns:
     raise ValueError(
-        f"Sai cấu trúc cột.\n"
-        f"Cần có: {required_columns}\n"
-        f"Hiện có: {list(df.columns)}"
+        f"Invalid column structure.\n"
+        f"Expected: {required_columns}\n"
+        f"Found: {list(df.columns)}"
     )
 
 if len(df) != 27:
-    raise ValueError(f"Dữ liệu phải có 27 dòng, hiện có {len(df)} dòng.")
+    raise ValueError(f"Data must have 27 rows, found {len(df)} rows.")
 
 if df[required_columns].isna().sum().sum() != 0:
-    raise ValueError("Dữ liệu đang có giá trị bị thiếu.")
+    raise ValueError("Data contains missing values.")
 
 if df["Run"].duplicated().any():
-    raise ValueError("Có Run bị trùng.")
+    raise ValueError("Duplicate runs found.")
 
 if df.duplicated(features).any():
-    raise ValueError("Có tổ hợp DOE bị trùng.")
+    raise ValueError("Duplicate DOE combinations found.")
 
 
 # ============================================================
-# 2. Chia train, validation và test
+# 2. Split train, validation and test
 # ============================================================
 train_runs = [
     1, 2, 3, 5, 7, 9, 10, 11, 12, 14,
@@ -57,14 +57,14 @@ test_runs = [6, 8, 13, 20]
 all_selected_runs = set(train_runs + val_runs + test_runs)
 
 if all_selected_runs != set(df["Run"]):
-    raise ValueError("Danh sách Run chưa bao phủ chính xác 27 thí nghiệm.")
+    raise ValueError("Run lists do not cover exactly 27 experiments.")
 
 if (
     set(train_runs) & set(val_runs)
     or set(train_runs) & set(test_runs)
     or set(val_runs) & set(test_runs)
 ):
-    raise ValueError("Các tập dữ liệu đang có Run bị giao nhau.")
+    raise ValueError("Data splits have overlapping Runs.")
 
 
 train_df = df[df["Run"].isin(train_runs)].copy()
@@ -73,7 +73,7 @@ test_df = df[df["Run"].isin(test_runs)].copy()
 
 
 # ============================================================
-# 3. Tách X và y
+# 3. Split X and y
 # ============================================================
 X_train = train_df[features].to_numpy()
 y_train = train_df[[target]].to_numpy()
@@ -86,7 +86,7 @@ y_test = test_df[[target]].to_numpy()
 
 
 # ============================================================
-# 4. Chuẩn hóa - chỉ fit trên training
+# 4. Normalize - fit only on training data
 # ============================================================
 x_scaler = MinMaxScaler(feature_range=(-1, 1))
 y_scaler = MinMaxScaler(feature_range=(-1, 1))
@@ -102,7 +102,7 @@ y_test_norm = y_scaler.transform(y_test)
 
 
 # ============================================================
-# 5. Lưu dữ liệu đã chuẩn hóa
+# 5. Save normalized data
 # ============================================================
 output_dir = Path("data/data_processed")
 output_dir.mkdir(parents=True, exist_ok=True)
@@ -127,7 +127,7 @@ save_split("validation", val_df, X_val_norm, y_val_norm)
 save_split("test", test_df, X_test_norm, y_test_norm)
 
 
-# Lưu bộ chuẩn hóa để dùng lại khi dự đoán
+# Save scalers for prediction
 joblib.dump(
     {
         "x_scaler": x_scaler,
@@ -139,7 +139,7 @@ joblib.dump(
 )
 
 
-# Lưu bảng cho biết mỗi Run thuộc tập nào
+# Save mapping of Run to split
 split_map = {}
 
 for run in train_runs:
@@ -161,9 +161,9 @@ manifest_df.to_csv(
 
 
 # ============================================================
-# 6. Kiểm tra kết quả
+# 6. Verify results
 # ============================================================
-print("Chuẩn bị dữ liệu thành công.")
+print("Data preparation successful.")
 print(f"X_train: {X_train_norm.shape}")
 print(f"y_train: {y_train_norm.shape}")
 print(f"X_val:   {X_val_norm.shape}")
@@ -174,6 +174,6 @@ print(f"y_test:  {y_test_norm.shape}")
 print("\nX_train normalized:")
 print(X_train_norm)
 
-print("\nKhoảng y training:")
+print("\ny training range:")
 print("Min:", y_train.min())
 print("Max:", y_train.max())

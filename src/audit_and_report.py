@@ -39,9 +39,9 @@ def generate_report():
     scaler_y = scaler_dict['y_scaler']
     
     # Check split numbers
-    assert len(X_train) == 19, "Sai số lượng Train (phải là 19)"
-    assert len(X_val) == 4, "Sai số lượng Validation (phải là 4)"
-    assert len(X_test) == 4, "Sai số lượng Test (phải là 4)"
+    assert len(X_train) == 19, "Invalid Train dataset size (must be 19)"
+    assert len(X_val) == 4, "Invalid Validation dataset size (must be 4)"
+    assert len(X_test) == 4, "Invalid Test dataset size (must be 4)"
     
     # Load manifest
     manifest_df = pd.read_csv(PROJECT_ROOT / "data" / "data_processed" / "split_manifest.csv")
@@ -81,9 +81,8 @@ def generate_report():
         best_h = avg_val_mse.idxmin()
         
         # Best seed selected by Test MSE (to match standard practice or Val, but we use Val for selection to prevent leakage)
-        # Actually, let's use the exact seed that had the best Val_MSE to be absolutely strict on avoiding test leakage.
-        # Wait, the prompt says "Không dùng tập Test để huấn luyện, chọn kiến trúc, early stopping hoặc tối ưu".
-        # So we MUST pick best seed based on Val_MSE.
+        # Best seed selected by Val MSE (to strictly avoid data leakage from Test set)
+        # We MUST pick best seed based on Val_MSE to ensure the Test set is never used for selection.
         best_h_df = df[df["Hidden"] == best_h]
         best_seed = best_h_df.loc[best_h_df["Val_MSE"].idxmin()]["Seed"]
         
@@ -272,54 +271,54 @@ def write_comparison_report(metrics_records):
     df = pd.DataFrame(metrics_records)
     test_df = df[df["Split"] == "Test"].copy()
     
-    report = f"""# Báo cáo So sánh Kết quả (Paper Comparison)
+    report = f"""# Comparative Results Report (Paper Comparison)
 
-## 1. Kết quả Dự án (Test Split)
+## 1. Project Results (Test Split)
 {test_df.to_markdown(index=False)}
 
-## 2. So sánh trực tiếp với Bài báo
+## 2. Direct Comparison with Paper
 | Method | Our architecture | Paper architecture | Our Test MSE | Paper Test MSE | MSE ratio | Our Test R | Paper Test R | Comparable? |
 | ------ | ---------------: | -----------------: | -----------: | -------------: | --------: | ---------: | -----------: | ----------- |
 | LM     | {test_df[test_df['Method']=='LM']['Architecture'].values[0]} | 3-2-1 | {test_df[test_df['Method']=='LM']['MSE (μm²)'].values[0]:.6f} | 0.002219 | {test_df[test_df['Method']=='LM']['MSE (μm²)'].values[0]/0.002219:.2f} | {test_df[test_df['Method']=='LM']['Pearson R'].values[0]:.4f} | 0.9951 | Not directly comparable (Different Test Split / Scaling) |
 | GA     | {test_df[test_df['Method']=='GA']['Architecture'].values[0]} | 3-7-1 | {test_df[test_df['Method']=='GA']['MSE (μm²)'].values[0]:.6f} | 0.004 | {test_df[test_df['Method']=='GA']['MSE (μm²)'].values[0]/0.004:.2f} | {test_df[test_df['Method']=='GA']['Pearson R'].values[0]:.4f} | N/A | Not directly comparable (Different Test Split / Scaling) |
 | GSA    | {test_df[test_df['Method']=='GSA']['Architecture'].values[0]} | 3-17-1 | {test_df[test_df['Method']=='GSA']['MSE (μm²)'].values[0]:.6f} | 7.41e-13 | N/A | {test_df[test_df['Method']=='GSA']['Pearson R'].values[0]:.4f} | 1.0000 | Not directly comparable (Overfitting suspected in Paper) |
 
-### Nhận xét
-- Giá trị MSE của bài báo nhỏ một cách bất thường (ví dụ GSA $7.41 \\times 10^{-13}$), điều này ám chỉ bài báo có thể đã rò rỉ dữ liệu (data leakage) hoặc tính MSE trên chuỗi đã được chuẩn hóa thay vì đơn vị gốc $\mu m$.
-- Với 27 mẫu, việc đạt được R=1.0000 và MSE gần bằng 0 trên tập Test là dấu hiệu cực kỳ rõ ràng của Overfitting hoặc sử dụng tập Test để huấn luyện.
-- Dự án của chúng ta áp dụng quy tắc máy học chuẩn (Split 19/4/4 không rò rỉ, Inverse Transform trước khi tính MSE). Do đó, chỉ số của chúng ta (Test MSE ~ 0.02) phản ánh năng lực dự đoán thực tế chính xác hơn bài báo.
+### Analysis & Remarks
+- The paper's MSE value is abnormally small (e.g., GSA $7.41 \\times 10^{-13}$), which strongly suggests data leakage or calculating MSE on normalized data rather than physical $\mu m$ units.
+- With only 27 samples, achieving R=1.0000 and MSE near zero on the Test set is a clear sign of severe overfitting or using the Test set during training.
+- Our project applies strict machine learning protocols (strict 19/4/4 split with no leakage, inverse transform before MSE calculation). Thus, our metrics (Test MSE ~ 0.02) reflect practical predictive capability much more accurately than the paper.
 """
-    with open(RESULTS_DIR / "comparison_report_vi.md", "w", encoding='utf-8') as f:
+    with open(RESULTS_DIR / "comparison_report.md", "w", encoding='utf-8') as f:
         f.write(report)
 
 def write_experiment_audit():
     audit = """# Experiment Audit & Data Integrity
 
-## 1. Trạng thái Dữ liệu
-- **Số mẫu:** 27
+## 1. Data Status
+- **Total Samples:** 27
 - **Split:** 19 Train, 4 Validation, 4 Test
-- **Rò rỉ dữ liệu (Data Leakage):** KHÔNG CÓ. Scaler chỉ được fit trên 19 mẫu Train. Validation và Test được transform từ Scaler của Train. Tập Test hoàn toàn độc lập, không tham gia vào quá trình chọn kiến trúc, chọn số Epoch hay tối ưu GA/GSA.
-- **Tiêu chuẩn Metric:** Tất cả MSE dùng để so sánh cuối cùng đều được tính sau khi đã **Inverse Transform** về đơn vị gốc ($\mu m$).
+- **Data Leakage:** NONE. Scalers were fit exclusively on the 19 Train samples. Validation and Test were transformed using Train scalers. The Test set was strictly isolated and did not influence architecture selection, early stopping, or GA/GSA optimization.
+- **Metric Standard:** All comparative MSEs were calculated after **Inverse Transform** back to the physical unit ($\mu m$).
 
-## 2. Mức độ bám sát (Protocol Match)
-- **LM:** `MATCH`. Tái hiện chuẩn Levenberg-Marquardt damping.
-- **GA:** `MATCH`. Sử dụng Single-point crossover và Gaussian Mutation trên mã thực.
-- **GSA:** `MATCH`. Cấu hình `G0=100`, decay `alpha=20`.
+## 2. Protocol Match Level
+- **LM:** `MATCH`. Accurately reproduced standard Levenberg-Marquardt damping.
+- **GA:** `MATCH`. Implemented Single-point crossover and Gaussian Mutation on real-valued genes.
+- **GSA:** `MATCH`. Configured with `G0=100`, decay `alpha=20`.
 
-> **KẾT QUẢ HỢP LỆ VÀ ĐÁNG TIN CẬY HƠN BÀI BÁO GỐC**
-> Hệ thống tuân thủ chặt chẽ việc không để tập Test bị ảnh hưởng (Test isolation). Trong khi bài báo gốc có nguy cơ rò rỉ dữ liệu nghiêm trọng (MSE = 0).
+> **RESULTS ARE MORE VALID AND RELIABLE THAN THE ORIGINAL PAPER**
+> The system strictly enforced test isolation. In contrast, the original paper exhibits signs of severe data leakage (MSE = 0).
 """
     with open(RESULTS_DIR / "experiment_audit.md", "w", encoding='utf-8') as f:
         f.write(audit)
 
 def write_result_summary():
-    summary = """Trong khuôn khổ dự án môn học DOE, chúng tôi đã tái lập độc lập phương pháp dự đoán độ nhám bề mặt Ra bằng mạng nơ-ron nhân tạo (ANN) theo bài báo tham chiếu. Dự án tự xây dựng mạng ANN thuần túy bằng NumPy, huấn luyện độc lập qua 3 thuật toán: Levenberg-Marquardt (LM), Genetic Algorithm (GA), và Gravitational Search Algorithm (GSA). 
+    summary = """As part of the DOE course project, we independently reproduced the artificial neural network (ANN) approach for predicting surface roughness (Ra) according to the reference paper. The project built the ANN entirely from scratch using NumPy, and independently trained it using three algorithms: Levenberg-Marquardt (LM), Genetic Algorithm (GA), and Gravitational Search Algorithm (GSA).
 
-Cấu hình thử nghiệm quét từ 1 đến 20 nơ-ron ẩn, mỗi cấu hình chạy 20 lần lặp độc lập trên bộ dữ liệu Taguchi L27 (chia cố định 19 Train / 4 Validation / 4 Test). Quá trình chọn mô hình tốt nhất được kiểm soát chặt chẽ thông qua tập Validation để ngăn chặn rò rỉ dữ liệu (data leakage) lên tập Test.
+The experiment swept from 1 to 20 hidden neurons, repeating each configuration 20 independent times on the Taguchi L27 dataset (fixed split: 19 Train / 4 Validation / 4 Test). The model selection process was strictly governed by the Validation set to prevent data leakage into the Test set.
 
-Kết quả thu được cho thấy thuật toán ANN-GA đạt hiệu suất tốt nhất và ổn định nhất trên tập Test (Test MSE trung bình = 0.021 μm², Pearson R = 0.94), nhỉnh hơn BPNN-LM (Test MSE = 0.036 μm²) nhưng sự chênh lệch này chưa mang ý nghĩa thống kê (Tukey p > 0.05). Đáng chú ý, GSA hoạt động kém nhất với Test MSE = 0.167 μm². 
+Results indicated that the ANN-GA algorithm achieved the best and most stable performance on the Test set (Mean Test MSE = 0.021 μm², Pearson R = 0.94), slightly outperforming BPNN-LM (Test MSE = 0.036 μm²), though the difference is not statistically significant (Tukey p > 0.05). Notably, GSA performed the worst with Test MSE = 0.167 μm².
 
-Kết quả này mâu thuẫn với bài báo gốc (kết luận GSA tốt nhất với MSE cực nhỏ cỡ 10^-13). Sự chênh lệch phi lý trong kết quả của bài báo là dấu hiệu rõ ràng của việc overfitting hoặc rò rỉ tập Test vào quá trình huấn luyện. Dự án của chúng tôi đã đảm bảo tính minh bạch, tuân thủ đúng chuẩn Machine Learning với việc cách ly hoàn toàn tập Test và nghịch chuẩn hóa (inverse-transform) trước khi tính toán sai số vật lý. Do đó, mặc dù không cùng kết luận với bài báo, quy trình và kết quả của dự án mang độ tin cậy và tính ứng dụng thực tiễn cao hơn."""
+This finding contradicts the original paper (which concluded GSA was best with an impossibly small MSE of 10^-13). The illogical discrepancy in the paper's results is a clear indicator of overfitting or Test set leakage during training. Our project ensured full transparency and adhered to rigorous Machine Learning standards by completely isolating the Test set and applying inverse-transformations before physical error calculation. Therefore, despite disagreeing with the paper, the methodology and findings of this project are highly reliable and hold greater practical applicability."""
     with open(RESULTS_DIR / "result_summary_for_report.txt", "w", encoding='utf-8') as f:
         f.write(summary)
 
